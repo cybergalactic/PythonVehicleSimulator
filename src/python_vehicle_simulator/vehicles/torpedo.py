@@ -262,6 +262,7 @@ class torpedo:
         nu_r = nu - nu_c                               # relative velocity        
         alpha = math.atan2( nu_r[2], nu_r[0] )         # angle of attack 
         U_r = math.sqrt(nu_r[0]**2 + nu_r[1]**2 + nu_r[2]**2)  # relative speed
+        U_xz = math.sqrt(nu_r[0]**2 + nu_r[2]**2)   # speed in the alpha (x-z) plane
 
         # Rigi-body/added mass Coriolis/centripetal matrices expressed in the CO
         CRB = m2c(self.MRB, nu_r)
@@ -294,7 +295,7 @@ class torpedo:
         D[0][0] = D[0][0] * math.exp(-3*U_r) # vanish at high speed where quadratic
         D[1][1] = D[1][1] * math.exp(-3*U_r) # drag and lift forces dominates
 
-        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_r)
+        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_xz)
         tau_crossflow = crossFlowDrag(self.L,self.diam,self.diam,nu_r)
 
         # Restoring forces and moments

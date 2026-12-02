@@ -206,7 +206,16 @@ def crossFlowDrag(L,B,T,nu_r):
     tau_crossflow = crossFlowDrag(L,B,T,nu_r) computes the cross-flow drag 
     integrals for a marine craft using strip theory. 
 
-    M d/dt nu_r + C(nu_r)*nu_r + D*nu_r + g(eta) = tau + tau_crossflow
+        M d/dt nu_r + C(nu_r)*nu_r + D*nu_r + g(eta) = tau + tau_crossflow
+
+    Inputs:
+        L:     length of the vehicle (m)
+        B:     beam of the vehicle (m)
+        T:     draft of the vehicle (m)
+        nu_r:  6x1 relative velocity vector in BODY axes
+
+    Returns:
+        tau_crossflow: 6x1 generalized force vector
     """
 
     rho = 1026               # density of water
@@ -290,7 +299,6 @@ def forceLiftDrag(b,S,CD_0,alpha,U_r):
             alpha:   angle of attack, scalar or vector (rad)
             sigma:   blending parameter between 0 and 1, use sigma = 0 f
                      or linear lift 
-            display: use 1 to plot CD and CL (optionally)
         
         Returns:
             CL: lift coefficient as a function of alpha   
@@ -345,7 +353,7 @@ def gvect(W,B,theta,phi,r_bg,r_bb):
     forces about an arbitrarily point CO for a submerged body. 
     
     Inputs:
-        W, B: weight and buoyancy (kg)
+        W, B: weight and buoyancy (N)
         phi,theta: roll and pitch angles (rad)
         r_bg = [x_g y_g z_g]: location of the CG with respect to the CO (m)
         r_bb = [x_b y_b z_b]: location of the CB with respect to th CO (m)
