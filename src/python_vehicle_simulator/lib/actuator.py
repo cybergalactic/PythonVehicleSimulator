@@ -188,21 +188,21 @@ class thruster:
         Va = 0.944 * U_r  # advance speed (m/s)
         if n_rps > 0:   # forward thrust
 
-            X_prop = self.rho * pow(D_prop,4) * ( 
-                KT_0 * abs(n_rps) * n_rps + (KT_max-KT_0)/Ja_max * 
-                (Va/D_prop) * abs(n_rps) )        
-            K_prop = self.rho * pow(D_prop,5) * (
-                KQ_0 * abs(n_rps) * n_rps + (KQ_max-KQ_0)/Ja_max * 
-                (Va/D_prop) * abs(n_rps) )           
+            X_prop = self.rho * pow(self.D_prop,4) * ( 
+                self.KT_0 * abs(n_rps) * n_rps + (self.KT_max-self.KT_0)/self.Ja_max * 
+                (Va/self.D_prop) * abs(n_rps) )        
+            K_prop = self.rho * pow(self.D_prop,5) * (
+                self.KQ_0 * abs(n_rps) * n_rps + (self.KQ_max-self.KQ_0)/self.Ja_max * 
+                (Va/self.D_prop) * abs(n_rps) )           
             
         else:    # reverse thrust (braking)
         
-            X_prop = self.rho * pow(D_prop,4) * KT_0 * abs(n_rps) * n_rps 
-            K_prop = self.rho * pow(D_prop,5) * KQ_0 * abs(n_rps) * n_rps 
+            X_prop = self.rho * pow(self.D_prop,4) * self.KT_0 * abs(n_rps) * n_rps 
+            K_prop = self.rho * pow(self.D_prop,5) * self.KQ_0 * abs(n_rps) * n_rps 
 
         # Thrust force vector
         # K_Prop scaled down by a factor of 10 to match exp. results
-        tau_thrust = np.array([(1-t_prop) * X_prop, 0, 0, K_prop / 10, 0, 0], float)
+        tau_thrust = np.array([(1-self.t_prop) * X_prop, 0, 0, K_prop / 10, 0, 0], float)
         return tau_thrust
 
     def actuate(self, sampleTime ,command):
