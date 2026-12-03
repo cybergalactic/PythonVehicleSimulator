@@ -215,7 +215,7 @@ class torpedo:
         self.T_nomoto = self.T_yaw  # Time constant in yaw
         
         # Heading autopilot reference model 
-        self.psi_d = 0                    # position, velocity and acc. states
+        self.psi_d = None                 # initialized from the measured yaw
         self.r_d = 0
         self.a_d = 0
         self.wn_d = 0.1                   # desired natural frequency
@@ -294,7 +294,8 @@ class torpedo:
         D[0][0] = D[0][0] * math.exp(-3*U_r) # vanish at high speed where quadratic
         D[1][1] = D[1][1] * math.exp(-3*U_r) # drag and lift forces dominates
 
-        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_r)
+        U_rv = math.hypot(nu_r[0], nu_r[2])  # relative speed in the x-z plane
+        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_rv)
         tau_crossflow = crossFlowDrag(self.L,self.diam,self.diam,nu_r)
 
         # Restoring forces and moments
@@ -303,7 +304,7 @@ class torpedo:
         # General force vector
         tau = np.zeros(6,float)
         for i in range(self.dimU):
-            tau += self.actuators[i].tau(nu_r, nu)
+            tau += self.actuators[i].tau(nu_r)
             u_actual[i] = self.actuators[i].actuate(sampleTime, u_control[i]) # Actuator Dynamics
 
         # AUV dynamics
@@ -361,10 +362,16 @@ class torpedo:
         w = nu[2]                   # heave velocity
         q = nu[4]                   # pitch rate
         r = nu[5]                   # yaw rate
+        # Keep the reference model and setpoint on the measured yaw branch.
+        if self.psi_d is None:
+            self.psi_d = psi
+        else:
+            self.psi_d = psi + ssa(self.psi_d - psi)
         e_psi = psi - self.psi_d    # yaw angle tracking error
         e_r   = r - self.r_d        # yaw rate tracking error
         z_ref = self.ref_z          # heave position (depth) setpoint
         psi_ref = self.ref_psi * self.D2R   # yaw angle setpoint
+        psi_ref = psi + ssa(psi_ref - psi)
         
         #######################################################################
         # Propeller command

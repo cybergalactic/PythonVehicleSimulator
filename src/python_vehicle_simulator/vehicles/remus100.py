@@ -212,7 +212,7 @@ class remus100:
         self.T_nomoto = self.T_yaw  # Time constant in yaw
         
         # Heading autopilot reference model 
-        self.psi_d = 0                    # position, velocity and acc. states
+        self.psi_d = None                 # initialized from the measured yaw
         self.r_d = 0
         self.a_d = 0
         self.wn_d = 0.1                   # desired natural frequency
@@ -348,16 +348,16 @@ class remus100:
         D[0][0] = D[0][0] * math.exp(-3*U_r) # vanish at high speed where quadratic
         D[1][1] = D[1][1] * math.exp(-3*U_r) # drag and lift forces dominates
 
-        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_r)
+        # Horizontal- and vertical-plane relative speeds
+        U_rh = math.hypot(nu_r[0], nu_r[1])
+        U_rv = math.hypot(nu_r[0], nu_r[2])
+
+        tau_liftdrag = forceLiftDrag(self.diam,self.S,self.CD_0,alpha,U_rv)
         tau_crossflow = crossFlowDrag(self.L,self.diam,self.diam,nu_r)
 
         # Restoring forces and moments
         g = gvect(self.W,self.B,eta[4],eta[3],self.r_bg,self.r_bb)
         
-        # Horizontal- and vertical-plane relative speed
-        U_rh = math.sqrt( nu_r[0]**2 + nu_r[1]**2 )
-        U_rv = math.sqrt( nu_r[0]**2 + nu_r[2]**2 ) 
-
         # Rudder and stern-plane drag
         X_r = -0.5 * self.rho * U_rh**2 * self.A_r * self.CL_delta_r * delta_r**2
         X_s = -0.5 * self.rho * U_rv**2 * self.A_s * self.CL_delta_s * delta_s**2
@@ -442,10 +442,16 @@ class remus100:
         w = nu[2]                   # heave velocity
         q = nu[4]                   # pitch rate
         r = nu[5]                   # yaw rate
+        # Keep the reference model and setpoint on the measured yaw branch.
+        if self.psi_d is None:
+            self.psi_d = psi
+        else:
+            self.psi_d = psi + ssa(self.psi_d - psi)
         e_psi = psi - self.psi_d    # yaw angle tracking error
         e_r   = r - self.r_d        # yaw rate tracking error
         z_ref = self.ref_z          # heave position (depth) setpoint
         psi_ref = self.ref_psi * self.D2R   # yaw angle setpoint
+        psi_ref = psi + ssa(psi_ref - psi)
         
         #######################################################################
         # Propeller command

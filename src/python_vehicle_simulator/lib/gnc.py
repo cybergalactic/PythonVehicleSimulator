@@ -207,6 +207,17 @@ def crossFlowDrag(L,B,T,nu_r):
     integrals for a marine craft using strip theory. 
 
     M d/dt nu_r + C(nu_r)*nu_r + D*nu_r + g(eta) = tau + tau_crossflow
+
+    Inputs:
+        L: craft length (m), spanned by strips from -L/2 to L/2
+        B: beam (m)
+        T: draft (m)
+        nu_r: body-fixed relative velocity vector [u_r, v_r, w_r, p, q, r]
+              (m/s for linear velocity, rad/s for angular velocity)
+
+    Returns:
+        tau_crossflow: generalized force vector [0, Y, 0, 0, 0, N],
+                       with sway force Y (N) and yaw moment N (N*m)
     """
 
     rho = 1026               # density of water
@@ -214,17 +225,18 @@ def crossFlowDrag(L,B,T,nu_r):
 
     dx = L/n
     Cd_2D = Hoerner(B,T)    # 2D drag coefficient based on Hoerner's curve
+    v_r = nu_r[1]            # relative sway velocity
+    r = nu_r[5]              # yaw rate
 
     Yh = 0
     Nh = 0
     xL = -L/2 + dx/2
     
-    for i in range(0,n):
-        v_r = nu_r[1]             # relative sway velocity
-        r = nu_r[5]               # yaw rate
-        Ucf = abs(v_r + xL * r) * (v_r + xL * r)
-        Yh = Yh - 0.5 * rho * T * Cd_2D * Ucf * dx         # sway force
-        Nh = Nh - 0.5 * rho * T * Cd_2D * xL * Ucf * dx    # yaw moment
+    for _ in range(n):
+        v_strip = v_r + xL * r
+        Ucf = abs(v_strip) * v_strip
+        Yh -= 0.5 * rho * T * Cd_2D * Ucf * dx         # sway force
+        Nh -= 0.5 * rho * T * Cd_2D * xL * Ucf * dx    # yaw moment
         xL += dx
         
     tau_crossflow = np.array([0, Yh, 0, 0, 0, Nh],float)
@@ -246,7 +258,7 @@ def forceLiftDrag(b,S,CD_0,alpha,U_r):
         S:     wing area (m^2)
         CD_0:  parasitic drag (alpha = 0), typically 0.1-0.2 for a streamlined body
         alpha: angle of attack, scalar or vector (rad)
-        U_r:   relative speed (m/s)
+        U_r:   relative speed in the body x-z plane (m/s)
 
     Returns:
         tau_liftdrag:  6x1 generalized force vector
@@ -288,9 +300,8 @@ def forceLiftDrag(b,S,CD_0,alpha,U_r):
             CD_0:    parasitic drag (alpha = 0), typically 0.1-0.2 for a 
                      streamlined body
             alpha:   angle of attack, scalar or vector (rad)
-            sigma:   blending parameter between 0 and 1, use sigma = 0 f
-                     or linear lift 
-            display: use 1 to plot CD and CL (optionally)
+            sigma:   blending parameter between 0 and 1, use sigma = 0 for
+                     linear lift
         
         Returns:
             CL: lift coefficient as a function of alpha   
@@ -345,7 +356,7 @@ def gvect(W,B,theta,phi,r_bg,r_bb):
     forces about an arbitrarily point CO for a submerged body. 
     
     Inputs:
-        W, B: weight and buoyancy (kg)
+        W, B: weight and buoyancy (N)
         phi,theta: roll and pitch angles (rad)
         r_bg = [x_g y_g z_g]: location of the CG with respect to the CO (m)
         r_bb = [x_b y_b z_b]: location of the CB with respect to th CO (m)
