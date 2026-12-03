@@ -69,7 +69,7 @@ class otter:
         # Constants
         D2R = math.pi / 180     # deg2rad
         self.g = 9.81           # acceleration of gravity (m/s^2)
-        rho = 1025              # density of water (kg/m^3)
+        self.rho = 1025         # density of water (kg/m^3)
 
         if controlSystem == "headingAutopilot":
             self.controlDescription = (
@@ -122,11 +122,12 @@ class otter:
         # Data for one pontoon
         self.B_pont = 0.25  # beam of one pontoon (m)
         y_pont = 0.395      # distance from centerline to waterline centroid (m)
+        self.H_pontoons = tuple(Hmtrx([0, y, 0]) for y in (-y_pont, y_pont))
         Cw_pont = 0.75      # waterline area coefficient (-)
         Cb_pont = 0.4       # block coefficient, computed from m = 55 kg
 
         # Inertia dyadic, volume displacement and draft
-        nabla = (m + self.mp) / rho  # volume
+        nabla = (m + self.mp) / self.rho  # volume
         self.T = nabla / (2 * Cb_pont * self.B_pont * self.L)  # draft
         Ig_CG = m * np.diag(np.array([R44 ** 2, R55 ** 2, R66 ** 2]))
         self.Ig = Ig_CG - m * self.S_rg @ self.S_rg - self.mp * self.S_rp @ self.S_rp
@@ -180,9 +181,9 @@ class otter:
         GM_T = KM_T - KG    # GM values
         GM_L = KM_L - KG
 
-        G33 = rho * self.g * (2 * Aw_pont)  # spring stiffness
-        G44 = rho * self.g * nabla * GM_T
-        G55 = rho * self.g * nabla * GM_L
+        G33 = self.rho * self.g * (2 * Aw_pont)  # spring stiffness
+        G44 = self.rho * self.g * nabla * GM_T
+        G55 = self.rho * self.g * nabla * GM_L
         G_CF = np.diag([0, 0, G33, G44, G55, 0])  # spring stiff. matrix in CF
         LCF = -0.2
         H = Hmtrx(np.array([LCF, 0.0, 0.0]))  # transform G_CF from CF to CO
@@ -289,8 +290,16 @@ class otter:
         tau_damp = -np.matmul(self.D, nu_r)
         tau_damp[5] = tau_damp[5] - 10 * self.D[5, 5] * abs(nu_r[5]) * nu_r[5]
 
+        # Evaluate each pontoon in its local frame and sum the loads at CO.
+        tau_crossflow = np.zeros(6)
+        for H_pont in self.H_pontoons:
+            nu_pont = H_pont @ nu_r
+            tau_pont = crossFlowDrag(
+                self.L, self.B_pont, self.T, nu_pont, rho=self.rho, include_vertical=True
+            )
+            tau_crossflow += H_pont.T @ tau_pont
+
         # State derivatives (with dimension)
-        tau_crossflow = crossFlowDrag(self.L, self.B_pont, self.T, nu_r)
         sum_tau = (
             tau
             + tau_damp

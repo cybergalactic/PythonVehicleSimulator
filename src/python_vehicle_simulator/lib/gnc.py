@@ -201,7 +201,7 @@ def Hoerner(B,T):
 
 #------------------------------------------------------------------------------
 
-def crossFlowDrag(L,B,T,nu_r):
+def crossFlowDrag(L, B, T, nu_r, *, rho=1026, include_vertical=False):
     """
     tau_crossflow = crossFlowDrag(L,B,T,nu_r) computes the cross-flow drag 
     integrals for a marine craft using strip theory. 
@@ -210,25 +210,30 @@ def crossFlowDrag(L,B,T,nu_r):
 
     Inputs:
         L: craft length (m), spanned by strips from -L/2 to L/2
-        B: beam (m)
-        T: draft (m)
+        B: beam (m), projected strip width for heave flow
+        T: draft (m), projected strip width for sway flow
         nu_r: body-fixed relative velocity vector [u_r, v_r, w_r, p, q, r]
               (m/s for linear velocity, rad/s for angular velocity)
+        rho: water density (kg/m^3)
+        include_vertical: include heave force and pitch moment when True
 
     Returns:
-        tau_crossflow: generalized force vector [0, Y, 0, 0, 0, N],
-                       with sway force Y (N) and yaw moment N (N*m)
+        tau_crossflow: generalized force vector [0, Y, Z, 0, M, N],
+                       with forces in N and moments in N*m
     """
 
-    rho = 1026               # density of water
     n = 20                   # number of strips
 
     dx = L/n
     Cd_2D = Hoerner(B,T)    # 2D drag coefficient based on Hoerner's curve
     v_r = nu_r[1]            # relative sway velocity
+    w_r = nu_r[2]            # relative heave velocity
+    q = nu_r[4]              # pitch rate
     r = nu_r[5]              # yaw rate
 
     Yh = 0
+    Zh = 0
+    Mh = 0
     Nh = 0
     xL = -L/2 + dx/2
     
@@ -237,9 +242,16 @@ def crossFlowDrag(L,B,T,nu_r):
         Ucf = abs(v_strip) * v_strip
         Yh -= 0.5 * rho * T * Cd_2D * Ucf * dx         # sway force
         Nh -= 0.5 * rho * T * Cd_2D * xL * Ucf * dx    # yaw moment
+
+        if include_vertical:
+            w_strip = w_r - xL * q
+            dZ = -0.5 * rho * B * Cd_2D * abs(w_strip) * w_strip * dx
+            Zh += dZ
+            Mh -= xL * dZ
+
         xL += dx
         
-    tau_crossflow = np.array([0, Yh, 0, 0, 0, Nh],float)
+    tau_crossflow = np.array([0, Yh, Zh, 0, Mh, Nh], float)
 
     return tau_crossflow
 

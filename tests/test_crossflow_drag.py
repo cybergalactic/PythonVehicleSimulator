@@ -6,9 +6,13 @@ The pytest for 'test_crossflow_drag.py' can be run in the terminal using:
 2) pytest -k crossflow -v
 """
 
-import numpy as np
+import importlib
 import math
+
+import numpy as np
+
 from python_vehicle_simulator.lib.gnc import crossFlowDrag, Hoerner
+from python_vehicle_simulator.vehicles import otter
 
 RHO = 1026  # water density used internally by crossFlowDrag
 
@@ -44,3 +48,37 @@ def test_pure_yaw_moment_matches_analytic_integral():
 
     assert abs(tau[1]) < 1e-9
     assert math.isclose(tau[5], N_true, rel_tol=0.01)
+
+
+def test_pure_pitch_moment_uses_beam_as_strip_width():
+    L, B, T = 2.0, 0.25, 0.195
+    q = 0.5
+    nu_r = np.array([0, 0, 0, 0, q, 0], float)
+
+    tau = crossFlowDrag(L, B, T, nu_r, include_vertical=True)
+    M_true = -0.5 * RHO * B * Hoerner(B, T) * abs(q) * q * L**4 / 32
+
+    assert abs(tau[2]) < 1e-9
+    assert math.isclose(tau[4], M_true, rel_tol=0.01)
+
+
+def test_otter_crossflow_sums_both_pontoons_at_craft_origin(monkeypatch):
+    vehicle = otter()
+    eta = np.zeros(6)
+    nu = np.array([0, 0.8, 0.3, 0.25, 0, 0], float)
+    u = np.zeros(vehicle.dimU)
+    dt = 0.02
+
+    nu_with_drag, _ = vehicle.dynamics(eta, nu.copy(), u.copy(), u, dt)
+    otter_module = importlib.import_module("python_vehicle_simulator.vehicles.otter")
+    monkeypatch.setattr(otter_module, "crossFlowDrag", lambda *args, **kwargs: np.zeros(6))
+    nu_without_drag, _ = vehicle.dynamics(eta, nu.copy(), u.copy(), u, dt)
+    tau = vehicle.M @ (nu_with_drag - nu_without_drag) / dt
+
+    scale = 0.5 * vehicle.rho * Hoerner(vehicle.B_pont, vehicle.T) * vehicle.L
+    y_pont = np.array([-0.395, 0.395])
+    w_pont = nu[2] + y_pont * nu[3]
+    Y = -2 * scale * vehicle.T * nu[1] * abs(nu[1])
+    Z_pont = -scale * vehicle.B_pont * w_pont * np.abs(w_pont)
+
+    np.testing.assert_allclose(tau, [0, Y, Z_pont.sum(), y_pont @ Z_pont, 0, 0], atol=1e-10)
